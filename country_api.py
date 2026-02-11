@@ -1,20 +1,34 @@
-import requests 
+import requests
+from dataclasses import dataclass
+from typing import Optional
 
-def get_country_name(country_code):
-    """ Returns a tuple of found, country name, error 
-    If country is found, the tuple will be (True, country name, None)
-    If country is not found, the tuple will be (False, None, None)
-    If there is an error connecting to the API. the tuple will be (False, None, error message)"""
+
+@dataclass
+class CountryResult:
+    found: bool
+    name: Optional[str] = None
+    capital: Optional[str] = None
+    error: Optional[str] = None
+
+
+def get_country_info(country_code) -> CountryResult:
+    """Returns a CountryResult describing the lookup.
+
+    - If country is found: CountryResult(found=True, name=..., capital=..., error=None)
+    - If not found: CountryResult(found=False, name=None, capital=None, error=None)
+    - On API error: CountryResult(found=False, name=None, capital=None, error='...')
+    """
 
     try:
         url = create_url(country_code)
         json_response = make_api_request(url)
         if not json_response:
-             return False, None, None 
+            return CountryResult(found=False)
         name = get_name_from_response(json_response)
-        return True, name, None
-    except Exception as e:
-        return False, None, 'Error connecting to API'
+        capital = get_capital_from_response(json_response)
+        return CountryResult(found=True, name=name, capital=capital)
+    except Exception:
+        return CountryResult(found=False, error='Error connecting to API')
 
 def create_url(country_code):
     url = f'https://restcountries.com/v3.1/alpha/{country_code}'
@@ -26,10 +40,14 @@ def make_api_request(url):
     if response.status_code == 404:
         return None
     response.raise_for_status()
-    json = response.json()  
+    json = response.json()
     return json
 
 
 def get_name_from_response(json_response):
-    name = json_response[0]['name']['official']
-    return name
+    return json_response[0]['name'].get('official')
+
+
+def get_capital_from_response(json_response):
+    capital_list = json_response[0].get('capital')
+    return capital_list[0] if capital_list else None
